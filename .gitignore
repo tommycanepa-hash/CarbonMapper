@@ -11,3 +11,6 @@ wheels/
 
 # Credenciales
 .env
+
+# Datos descargados (landing local)
+data/
