@@ -1,42 +1,24 @@
-from collections import Counter
-from datetime import datetime
+import json
 
-from carbonmapper.extract import GASES, get_plumes
+import requests
 
-# Orden: lon_oeste, lat_sur, lon_este, lat_norte
-VACA_MUERTA_BBOX = [-70.5, -39.5, -68.0, -36.5]
+from carbonmapper.extract import BASE_URL, GASES, get_plumes, get_token
 
-
-def to_dt(texto: str) -> datetime:
-    return datetime.fromisoformat(texto.replace("Z", "+00:00"))
-
-
-def resumir(gas: str) -> None:
-    data = get_plumes(gas=gas, limit=1000, bbox=VACA_MUERTA_BBOX, status="all")
-    items = data["items"]
-
-    print(f"\n{'=' * 60}")
-    print(f" {gas}: {data['total_count']} plumas en Vaca Muerta (recibidas: {len(items)})")
-    print("=" * 60)
-
-    if not items:
-        return
-    if len(items) < data["total_count"]:
-        print("  ⚠ Hay más plumas que las recibidas: va a hacer falta paginar.")
-
-    for campo in ("status", "emission_version", "plume_quality", "sector", "instrument"):
-        print(f"  {campo:<18}{dict(Counter(p.get(campo) for p in items))}")
-
-    # ¿Cuántas se modificaron al menos 1 día después de publicarse?
-    modificadas = [
-        p for p in items
-        if p.get("published_at")
-        and (to_dt(p["modified"]) - to_dt(p["published_at"])).days >= 1
-    ]
-    print(f"\n  Modificadas >= 1 día después de publicarse: {len(modificadas)}")
-    for p in modificadas[:5]:
-        print(f"    {p['plume_id']}  publicada {p['published_at'][:10]}  modificada {p['modified'][:10]}")
-
+# 1) Distribución de plumas por estado
+ESTADOS = ("published", "publish_ready", "publish_delayed", "valid", "hidden", "deleted")
 
 for gas in GASES:
-    resumir(gas)
+    print(f"\n{gas} por estado:")
+    for estado in ESTADOS:
+        r = get_plumes(gas=gas, limit=1, status=estado)
+        print(f"  {estado:<16}{r['total_count']}")
+
+# 2) Endpoint de fuentes
+headers = {"Authorization": f"Bearer {get_token()}"}
+r = requests.get(f"{BASE_URL}/catalog/sources.geojson", headers=headers, timeout=120)
+r.raise_for_status()
+features = r.json()["features"]
+
+print(f"\nFuentes en el catálogo: {len(features)}")
+print("Ejemplo de propiedades de una fuente:")
+print(json.dumps(features[0]["properties"], indent=2, ensure_ascii=False))

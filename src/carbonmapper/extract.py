@@ -14,6 +14,7 @@ import os
 
 import requests
 from dotenv import load_dotenv
+from collections.abc import Iterator
 
 BASE_URL = "https://api.carbonmapper.org/api/v1"
 GASES = ("CH4", "CO2")  # gases que extrae el pipeline
@@ -46,3 +47,30 @@ def get_plumes(gas: str = "CH4", limit: int = 5, **filters) -> dict:
     )
     response.raise_for_status()
     return response.json()
+
+def get_sources() -> list[dict]:
+    """Descarga el catálogo completo de fuentes (snapshot)."""
+    headers = {"Authorization": f"Bearer {get_token()}"}
+    response = requests.get(
+        f"{BASE_URL}/catalog/sources.geojson",
+        headers=headers,
+        timeout=300,  # es un archivo grande: más margen que en las plumas
+    )
+    response.raise_for_status()
+    return response.json()["features"]
+
+PAGE_SIZE = 1000
+
+
+def iter_plumes(gas: str, **filters) -> Iterator[dict]:
+    """Recorre todas las páginas de una consulta y devuelve las plumas de a una."""
+    offset = 0
+    while True:
+        page = get_plumes(gas=gas, limit=PAGE_SIZE, offset=offset, sort="published_asc", **filters)
+        items = page["items"]
+        if not items:
+            break
+        yield from items
+        offset += len(items)
+        if offset >= page["total_count"]:
+            break
