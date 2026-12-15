@@ -2,8 +2,9 @@ import json
 from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
+from carbonmapper.config import DATA_DIR
 
-RAW_DIR = Path("data/raw")
+RAW_DIR = DATA_DIR / "raw"
 
 
 def write_jsonl(
