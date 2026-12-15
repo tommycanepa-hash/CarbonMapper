@@ -1,8 +1,9 @@
 import json
 from datetime import datetime
 from pathlib import Path
+from carbonmapper.config import DATA_DIR
 
-STATE_FILE = Path("data/state/watermarks.json")
+STATE_FILE = DATA_DIR / "state" / "watermarks.json"
 
 
 def _load_all() -> dict:

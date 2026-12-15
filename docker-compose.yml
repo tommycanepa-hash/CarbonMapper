@@ -1,0 +1,7 @@
+services:
+  extractor:
+    build: .
+    image: carbonmapper-extractor:0.1
+    env_file: .env
+    volumes:
+      - ./data:/app/data
