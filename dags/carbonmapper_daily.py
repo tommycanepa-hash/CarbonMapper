@@ -6,7 +6,7 @@
 """
 from datetime import datetime, timedelta, timezone
 
-from airflow.exceptions import AirflowSkipException
+from airflow.sdk.exceptions import AirflowSkipException
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import BaseHook, dag, task
 from airflow.timetables.interval import CronDataIntervalTimetable
@@ -32,8 +32,8 @@ def _ensure_live_run(data_interval_end: datetime) -> None:
 
 @dag(
     schedule=CronDataIntervalTimetable("0 0 * * *", timezone="UTC"),
-    start_date=datetime(2026, 12, 1, tzinfo=timezone.utc),
-    catchup=False,
+    start_date=datetime(2026, 12, 16, tzinfo=timezone.utc),
+    catchup=True,
     max_active_runs=1,
     max_active_tasks=2,
     default_args={
