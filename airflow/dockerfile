@@ -1,0 +1,9 @@
+# Imagen oficial de Airflow 3, versión fija
+FROM apache/airflow:3.4.0
+
+# Copiamos solo lo necesario para instalar el paquete carbonmapper
+COPY --chown=airflow:root pyproject.toml README.md /opt/carbonmapper/
+COPY --chown=airflow:root src/ /opt/carbonmapper/src/
+
+# Instalamos el paquete SIN alterar la versión de Airflow de la imagen
+RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" /opt/carbonmapper

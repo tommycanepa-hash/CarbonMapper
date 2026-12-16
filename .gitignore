@@ -14,3 +14,6 @@ wheels/
 
 # Datos descargados (landing local)
 data/
+
+# Airflow
+logs/
