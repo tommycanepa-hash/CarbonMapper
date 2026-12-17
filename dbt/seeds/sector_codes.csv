@@ -1,0 +1,9 @@
+sector_code,sector_description,sector_group
+1B2,Petróleo y gas natural,oil_gas
+1A1,Industrias de la energía (centrales eléctricas),power
+1A2,Industria manufacturera,industry
+1B1a,Minería de carbón,coal
+6A,Disposición de residuos sólidos,waste
+6B,Tratamiento de aguas residuales,waste
+4B,Manejo de estiércol,agriculture
+other,Sin atribuir,unattributed

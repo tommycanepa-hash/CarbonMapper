@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: carbonmapper
+    description: Capa raw cargada por el DAG de Airflow. Cada registro de la API se guarda entero en una columna SUPER.
+    schema: "{{ env_var('REDSHIFT_SCHEMA') }}"
+    quoting:
+      schema: true
+    tables:
+      - name: raw_plumes
+        description: Una fila por pluma por archivo cargado (incrementales y reconciliaciones). Tiene duplicados a propósito.
+      - name: raw_sources
+        description: Una fila por fuente por snapshot diario.
