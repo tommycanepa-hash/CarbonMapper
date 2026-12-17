@@ -1,31 +1,43 @@
-"""Pipeline diario de Carbon Mapper.
+"""Pipeline diario de Carbon Mapper: extracción + carga raw en Redshift.
 
 - Plumas: extracción incremental del intervalo del run (idempotente, backfilleable).
 - Fuentes: snapshot diario del catálogo (solo en corridas actuales).
 - Domingos: reconciliación completa de plumas (solo en corridas actuales).
+- Cada archivo extraído se carga en Redshift (DELETE + INSERT idempotente), de a una carga por vez.
 """
 from datetime import datetime, timedelta, timezone
 
-from airflow.sdk.exceptions import AirflowSkipException
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import BaseHook, dag, task
+from airflow.sdk.exceptions import AirflowSkipException
 from airflow.timetables.interval import CronDataIntervalTimetable
 
 GASES = ["CH4", "CO2"]
-CONN_ID = "carbonmapper_api"
+API_CONN_ID = "carbonmapper_api"
+REDSHIFT_CONN_ID = "redshift_academico"
+REDSHIFT_POOL = "redshift"  # 1 slot: las escrituras en Redshift van de a una
 
 
 def _token() -> str:
     """Token de la API desde la Connection de Airflow (nunca en el código)."""
-    return BaseHook.get_connection(CONN_ID).password
+    return BaseHook.get_connection(API_CONN_ID).password
+
+
+def _redshift() -> tuple[dict, str]:
+    """Parámetros de conexión y schema destino desde la Connection de Redshift."""
+    conn = BaseHook.get_connection(REDSHIFT_CONN_ID)
+    params = {
+        "host": conn.host,
+        "port": conn.port or 5439,
+        "database": conn.schema,  # en las Connections, "schema" es la base de datos
+        "user": conn.login,
+        "password": conn.password,
+    }
+    return params, conn.extra_dejson["target_schema"]
 
 
 def _ensure_live_run(data_interval_end: datetime) -> None:
-    """Los snapshots reflejan el estado ACTUAL de la API.
-
-    En un backfill (intervalo de hace más de un día) se saltean, para no guardar
-    la foto de hoy con la fecha de un día pasado.
-    """
+    """Los snapshots reflejan el estado ACTUAL de la API: se saltean en backfills."""
     if datetime.now(timezone.utc) - data_interval_end > timedelta(days=1):
         raise AirflowSkipException("Snapshot no reproducible para un intervalo pasado (backfill).")
 
@@ -41,10 +53,11 @@ def _ensure_live_run(data_interval_end: datetime) -> None:
         "retry_delay": timedelta(minutes=5),
         "execution_timeout": timedelta(minutes=30),
     },
-    tags=["carbonmapper", "extract"],
+    tags=["carbonmapper", "extract", "load"],
 )
 def carbonmapper_daily():
 
+    # ── Extracción ────────────────────────────────────────────
     @task
     def extract_plumes_incremental(gas: str, data_interval_start=None, data_interval_end=None) -> dict:
         from carbonmapper.extract_plumes import extract_plumes_window
@@ -71,17 +84,34 @@ def carbonmapper_daily():
 
         return extract_plumes_full(gas, data_interval_start.date(), token=_token())
 
+    # ── Carga ─────────────────────────────────────────────────
+    @task(pool=REDSHIFT_POOL)
+    def load_raw(extraction: dict) -> dict:
+        """Carga en Redshift el archivo que produjo la extracción (recibido por XCom)."""
+        from carbonmapper.load import load_file
+
+        params, schema = _redshift()
+        return load_file(extraction["path"], schema=schema, conn_params=params)
+
     fin = EmptyOperator(task_id="fin", trigger_rule="none_failed_min_one_success")
 
+    # ── Flujo ─────────────────────────────────────────────────
     incrementales = extract_plumes_incremental.expand(gas=GASES)
-    fuentes = extract_sources_snapshot()
-    rama = es_domingo()
-    reconciliaciones = [
-        reconciliar.override(task_id=f"reconciliacion_{gas.lower()}")(gas) for gas in GASES
-    ]
+    cargas_incrementales = load_raw.override(task_id="load_plumes_incremental").expand(
+        extraction=incrementales
+    )
 
-    [incrementales, fuentes] >> fin
-    rama >> reconciliaciones >> fin
+    fuentes = extract_sources_snapshot()
+    carga_fuentes = load_raw.override(task_id="load_sources_snapshot")(fuentes)
+
+    rama = es_domingo()
+    for gas in GASES:
+        reconciliacion = reconciliar.override(task_id=f"reconciliacion_{gas.lower()}")(gas)
+        carga = load_raw.override(task_id=f"load_reconciliacion_{gas.lower()}")(reconciliacion)
+        rama >> reconciliacion
+        carga >> fin
+
+    [cargas_incrementales, carga_fuentes] >> fin
     rama >> fin
 
 
