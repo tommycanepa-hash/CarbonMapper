@@ -1,12 +1,14 @@
-"""Pipeline diario de Carbon Mapper: extracción + carga raw en Redshift.
+"""Pipeline diario de Carbon Mapper: extracción, carga raw en Redshift y transformación con dbt.
 
 - Plumas: extracción incremental del intervalo del run (idempotente, backfilleable).
 - Fuentes: snapshot diario del catálogo (solo en corridas actuales).
 - Domingos: reconciliación completa de plumas (solo en corridas actuales).
 - Cada archivo extraído se carga en Redshift (DELETE + INSERT idempotente), de a una carga por vez.
+- Al final, dbt build: staging, intermediate, marts, snapshots SCD2 y tests.
 """
 from datetime import datetime, timedelta, timezone
 
+from airflow.providers.standard.operators.bash import BashOperator
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.sdk import BaseHook, dag, task
 from airflow.sdk.exceptions import AirflowSkipException
@@ -16,6 +18,9 @@ GASES = ["CH4", "CO2"]
 API_CONN_ID = "carbonmapper_api"
 REDSHIFT_CONN_ID = "redshift_academico"
 REDSHIFT_POOL = "redshift"  # 1 slot: las escrituras en Redshift van de a una
+
+DBT_BIN = "/opt/airflow/dbt_venv/bin/dbt"  # dbt en un entorno virtual aparte (sin conflictos de dependencias)
+DBT_DIR = "/opt/airflow/dbt"               # proyecto dbt montado desde ./dbt
 
 
 def _token() -> str:
@@ -53,7 +58,7 @@ def _ensure_live_run(data_interval_end: datetime) -> None:
         "retry_delay": timedelta(minutes=5),
         "execution_timeout": timedelta(minutes=30),
     },
-    tags=["carbonmapper", "extract", "load"],
+    tags=["carbonmapper", "extract", "load", "transform"],
 )
 def carbonmapper_daily():
 
@@ -95,6 +100,14 @@ def carbonmapper_daily():
 
     fin = EmptyOperator(task_id="fin", trigger_rule="none_failed_min_one_success")
 
+    # ── Transformación ────────────────────────────────────────
+    # seed + run + snapshot + test, en el orden del DAG de dbt.
+    # Si falla un modelo o un test, la tarea falla; un warning no la frena.
+    dbt_build = BashOperator(
+        task_id="dbt_build",
+        bash_command=f"{DBT_BIN} build --project-dir {DBT_DIR} --profiles-dir {DBT_DIR}",
+    )
+
     # ── Flujo ─────────────────────────────────────────────────
     incrementales = extract_plumes_incremental.expand(gas=GASES)
     cargas_incrementales = load_raw.override(task_id="load_plumes_incremental").expand(
@@ -113,6 +126,7 @@ def carbonmapper_daily():
 
     [cargas_incrementales, carga_fuentes] >> fin
     rama >> fin
+    fin >> dbt_build
 
 
 carbonmapper_daily()
