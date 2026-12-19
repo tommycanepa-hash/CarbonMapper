@@ -1,9 +1,14 @@
 # Imagen oficial de Airflow 3, versión fija
 FROM apache/airflow:3.4.0
 
-# Copiamos solo lo necesario para instalar el paquete carbonmapper
+# dbt en un entorno virtual APARTE: sus dependencias no chocan con las de Airflow
+# ni con las del paquete carbonmapper. Va antes del código para aprovechar la caché de capas.
+RUN python -m venv /opt/airflow/dbt_venv \
+ && /opt/airflow/dbt_venv/bin/pip install --no-cache-dir "dbt-core>=1.12,<2" dbt-redshift
+
+# Paquete carbonmapper (extracción y carga)
 COPY --chown=airflow:root pyproject.toml README.md /opt/carbonmapper/
 COPY --chown=airflow:root src/ /opt/carbonmapper/src/
 
-# Instalamos el paquete SIN alterar la versión de Airflow de la imagen
+# Se fija la versión de Airflow para que pip no la altere al instalar el paquete
 RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" /opt/carbonmapper

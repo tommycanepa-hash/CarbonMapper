@@ -1,0 +1,30 @@
+name: carbonmapper
+version: "1.0.0"
+profile: carbonmapper
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+# El schema del entorno académico empieza con un dígito: hay que entrecomillarlo siempre
+quoting:
+  database: false
+  schema: true
+  identifier: false
+
+# Cuencas a comparar en cmp_neuquen_permian (sumar una cuenca = sumar un valor acá)
+vars:
+  basins_to_compare: ["Neuquen", "Permian"]
+
+models:
+  carbonmapper:
+    staging:
+      +materialized: view    # liviano, siempre refleja lo último de raw
+    intermediate:
+      +materialized: view    # lógica reutilizable, consultable para depurar
+    marts:
+      +materialized: table   # se consulta seguido: se persiste

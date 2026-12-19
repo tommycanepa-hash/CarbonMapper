@@ -16,10 +16,15 @@ x-airflow-common: &airflow-common
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET}
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
     DATA_DIR: /opt/airflow/data
+    # dbt: dónde está el proyecto y su profiles.yml
+    DBT_PROJECT_DIR: /opt/airflow/dbt
+    DBT_PROFILES_DIR: /opt/airflow/dbt
+    DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
     - ./data:/opt/airflow/data
+    - ./dbt:/opt/airflow/dbt
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on: &airflow-common-depends-on
     postgres:
@@ -56,6 +61,15 @@ services:
       _AIRFLOW_WWW_USER_USERNAME: airflow
       _AIRFLOW_WWW_USER_PASSWORD: airflow
 
+  # ── Crea el pool que serializa las cargas en Redshift ──────
+  airflow-pools:
+    <<: *airflow-common
+    command: ["pools", "set", "redshift", "1", "Escrituras en Redshift de a una"]
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
   # ── Interfaz web (http://localhost:8080) ───────────────────
   airflow-apiserver:
     <<: *airflow-common
@@ -87,7 +101,7 @@ services:
     restart: always
     depends_on:
       <<: *airflow-common-depends-on
-      airflow-init:
+      airflow-pools:
         condition: service_completed_successfully
 
   # ── DAG processor: lee y registra los archivos de dags/ ────
@@ -106,7 +120,7 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
-  # ── Extractor standalone: solo se corre a mano ──
+  # ── Extractor standalone: solo se corre a mano ─────────────
   extractor:
     build: .
     image: carbonmapper-extractor:0.1

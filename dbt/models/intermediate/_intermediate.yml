@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: int_sources_with_anchor
+    description: Fuentes por snapshot, con clave estable (pluma ancla) y grupo de sector.
+    columns:
+      - name: source_snapshot_key
+        description: Pluma ancla + fecha del snapshot. Clave primaria.
+        data_tests:
+          - unique
+          - not_null
+
+  - name: int_sources_current
+    description: Estado actual de cada fuente (último snapshot).
+    columns:
+      - name: source_anchor
+        description: Primera detección de la fuente. Clave estable entre snapshots.
+        data_tests:
+          - unique
+          - not_null
+
+  - name: int_plumes_enriched
+    description: Plumas con cuenca (heredada de su fuente) y grupo de sector.
+    columns:
+      - name: plume_uuid
+        data_tests:
+          - unique
+          - not_null

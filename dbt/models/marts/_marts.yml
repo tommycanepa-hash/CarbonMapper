@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: fct_plumes
+    description: "Hechos. Grano: una pluma detectada (estado actual), con cuenca y grupo de sector."
+    columns:
+      - name: plume_uuid
+        data_tests:
+          - unique
+          - not_null
+      - name: basin_name
+        data_tests:
+          - not_null
+
+  - name: dim_sources
+    description: "Dimensión. Grano: una fuente en su estado actual, identificada por su pluma ancla."
+    columns:
+      - name: source_anchor
+        data_tests:
+          - unique
+          - not_null
+
+  - name: agg_basin_monthly
+    description: "P1: detecciones por cuenca, gas, grupo de sector y mes."
+
+  - name: cmp_neuquen_permian
+    description: "P2 y P3: emisión media detectada, persistencia y esfuerzo de observación por cuenca, gas y grupo de sector."

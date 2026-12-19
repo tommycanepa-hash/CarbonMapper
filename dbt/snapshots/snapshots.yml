@@ -1,0 +1,33 @@
+snapshots:
+  - name: snap_plumes
+    relation: ref('stg_plumes')
+    description: Historia de cada pluma. Una versión nueva solo si cambia algo de negocio.
+    config:
+      unique_key: plume_uuid
+      strategy: check
+      check_cols:
+        - emission_rate_kg_h
+        - emission_uncertainty_kg_h
+        - emission_version
+        - processing_software
+        - sector_code
+        - plume_quality
+        - hide_emission
+
+  - name: snap_sources
+    relation: ref('int_sources_current')
+    description: Historia de cada fuente, identificada por su pluma ancla.
+    config:
+      unique_key: source_anchor
+      strategy: check
+      check_cols:
+        - source_name
+        - sector_code
+        - basin_name
+        - plume_count
+        - emission_rate_kg_h
+        - emission_uncertainty_kg_h
+        - persistence
+        - detection_days
+        - observation_days
+      hard_deletes: invalidate

@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: stg_plumes
+    description: Una fila por pluma en su estado más reciente, con el JSON desarmado en columnas tipadas.
+    columns:
+      - name: plume_uuid
+        description: Identificador técnico de la pluma (UUID de Carbon Mapper). Clave primaria.
+        data_tests:
+          - unique
+          - not_null
+      - name: gas
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CH4", "CO2"]
+      - name: sector_code
+        description: Código IPCC del sector. Nulo si la API no lo atribuyó (NA / NULL).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('sector_codes')
+                field: sector_code
+      - name: emission_rate_kg_h
+        description: Tasa de emisión instantánea (kg/h). Nula si la pluma se detectó pero no se cuantificó.
+
+  - name: stg_sources
+    description: Una fila por fuente por snapshot diario.
+    columns:
+      - name: source_snapshot_id
+        description: source_name + fecha del snapshot. Clave primaria.
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_source_plumes
+    description: Puente entre fuentes y plumas, por snapshot.
+    columns:
+      - name: plume_name
+        data_tests:
+          - not_null
