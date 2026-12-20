@@ -4,7 +4,7 @@
 
 Pipeline ELT incremental que extrae las plumas de metano (CH4) y dióxido de carbono (CO2) detectadas por satélite desde la API pública de [Carbon Mapper](https://carbonmapper.org), historiza cómo cambian esas detecciones a lo largo del tiempo y compara la **cuenca Neuquina** (donde se desarrolla Vaca Muerta, Argentina) con la **cuenca Pérmica** (Permian, EE. UU.).
 
-> 🎥 **Video de demostración:** [enlace al video](PEGAR_AQUI_EL_LINK) — ejecución del pipeline de punta a punta y recorrido del código.
+> 🎥 **Video de demostración:** [enlace al video](https://youtu.be/pp9wGxK4UtM) — ejecución del pipeline de punta a punta y recorrido del código.
 
 ---
 
@@ -474,8 +474,6 @@ Una primera versión del modelo sumaba todas las fuentes detectadas desde 2016 y
 ## Próximos pasos
 
 - **Intensidad de metano:** normalizar las emisiones por producción de cada cuenca (emisión por unidad producida), sumando una fuente de datos de producción.
-- **Parquet + S3 + `COPY`** para el staging y la carga, si crece el volumen.
-- **Cosmos** para ver y reintentar cada modelo de dbt como una tarea de Airflow.
 - Ampliar la comparación a otras cuencas (por ejemplo, San Jorge) agregándolas a la variable `basins_to_compare`.
 
 ---
